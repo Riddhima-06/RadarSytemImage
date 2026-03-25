@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<System>
+  <P Name="Location">[223, 338, 826, 833]</P>
+  <P Name="SIDHighWatermark">30</P>
+  <Block BlockType="Inport" Name="peakVal" SID="11::1">
+    <P Name="Position">[20, 101, 40, 119]</P>
+    <P Name="ZOrder">-1</P>
+    <PortProperties>
+      <Port Type="out" Index="1">
+        <P Name="PropagatedSignals">peakVal</P>
+      </Port>
+    </PortProperties>
+  </Block>
+  <Block BlockType="Demux" Name=" Demux " SID="11::26">
+    <PortCounts in="1" out="1"/>
+    <P Name="Position">[270, 280, 320, 320]</P>
+    <P Name="ZOrder">17</P>
+    <P Name="Outputs">1</P>
+  </Block>
+  <Block BlockType="S-Function" Name=" SFunction " SID="11::25">
+    <P Name="Tag">Stateflow S-Function 9</P>
+    <PortCounts in="1" out="5"/>
+    <P Name="Position">[180, 105, 230, 225]</P>
+    <P Name="ZOrder">16</P>
+    <P Name="FunctionName">sf_sfun</P>
+    <P Name="PortCounts">[1 5]</P>
+    <P Name="SFunctionDeploymentMode">off</P>
+    <P Name="EnableBusSupport">off</P>
+    <P Name="SFcnIsStateOwnerBlock">off</P>
+    <PortProperties>
+      <Port Type="out" Index="2">
+        <P Name="Name">objType</P>
+      </Port>
+      <Port Type="out" Index="3">
+        <P Name="Name">isCar</P>
+      </Port>
+      <Port Type="out" Index="4">
+        <P Name="Name">isTruck</P>
+      </Port>
+      <Port Type="out" Index="5">
+        <P Name="Name">isCyclist</P>
+      </Port>
+    </PortProperties>
+  </Block>
+  <Block BlockType="Terminator" Name=" Terminator " SID="11::27">
+    <P Name="Position">[460, 291, 480, 309]</P>
+    <P Name="ZOrder">18</P>
+  </Block>
+  <Block BlockType="Outport" Name="objType" SID="11::5">
+    <P Name="Position">[460, 101, 480, 119]</P>
+    <P Name="ZOrder">-5</P>
+  </Block>
+  <Block BlockType="Outport" Name="isCar" SID="11::28">
+    <P Name="Position">[460, 136, 480, 154]</P>
+    <P Name="ZOrder">19</P>
+    <P Name="Port">2</P>
+  </Block>
+  <Block BlockType="Outport" Name="isTruck" SID="11::29">
+    <P Name="Position">[460, 171, 480, 189]</P>
+    <P Name="ZOrder">20</P>
+    <P Name="Port">3</P>
+  </Block>
+  <Block BlockType="Outport" Name="isCyclist" SID="11::30">
+    <P Name="Position">[460, 206, 480, 224]</P>
+    <P Name="ZOrder">21</P>
+    <P Name="Port">4</P>
+  </Block>
+  <Line>
+    <P Name="ZOrder">20</P>
+    <P Name="Src">11::1#out:1</P>
+    <P Name="Points">[67, 0; 0, 55]</P>
+    <P Name="Dst">11::25#in:1</P>
+  </Line>
+  <Line>
+    <P Name="Name">objType</P>
+    <P Name="ZOrder">21</P>
+    <P Name="Labels">[0, 0]</P>
+    <P Name="Src">11::25#out:2</P>
+    <P Name="Points">[43, 0; 0, -30]</P>
+    <P Name="Dst">11::5#in:1</P>
+  </Line>
+  <Line>
+    <P Name="Name">isCar</P>
+    <P Name="ZOrder">22</P>
+    <P Name="Labels">[0, 0]</P>
+    <P Name="Src">11::25#out:3</P>
+    <P Name="Points">[86, 0; 0, -20]</P>
+    <P Name="Dst">11::28#in:1</P>
+  </Line>
+  <Line>
+    <P Name="Name">isTruck</P>
+    <P Name="ZOrder">23</P>
+    <P Name="Labels">[0, 0]</P>
+    <P Name="Src">11::25#out:4</P>
+    <P Name="Points">[129, 0; 0, -10]</P>
+    <P Name="Dst">11::29#in:1</P>
+  </Line>
+  <Line>
+    <P Name="Name">isCyclist</P>
+    <P Name="ZOrder">24</P>
+    <P Name="Labels">[0, 0]</P>
+    <P Name="Src">11::25#out:5</P>
+    <P Name="Dst">11::30#in:1</P>
+  </Line>
+  <Line>
+    <P Name="ZOrder">25</P>
+    <P Name="Src">11::26#out:1</P>
+    <P Name="Dst">11::27#in:1</P>
+  </Line>
+  <Line>
+    <P Name="ZOrder">26</P>
+    <P Name="Src">11::25#out:1</P>
+    <P Name="Points">[15, 0; 0, 185]</P>
+    <P Name="Dst">11::26#in:1</P>
+  </Line>
+</System>

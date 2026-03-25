@@ -1,0 +1,15 @@
+{
+    "GraphicalInterface":{
+        "ExternalFileReferences":[
+            {
+                "Path":"$bdroot\/Model Info",
+                "Reference":"simulink\/Model-Wide\nUtilities\/Model Info",
+                "SID":"22",
+                "Type":"LIBRARY_BLOCK"
+            }
+        ],
+        "PreCompExecutionDomainType":"Unset",
+        "SimulinkSubDomainType":"Simulink",
+        "SolverName":"FixedStepAuto"
+    }
+}

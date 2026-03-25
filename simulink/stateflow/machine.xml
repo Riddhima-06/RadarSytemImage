@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Stateflow>
+  <machine id="9">
+    <P Name="sfVersion">82500000</P>
+    <Children>
+      <target id="80" name="sfun">
+        <P Name="description">Default Simulink S-Function Target.</P>
+      </target>
+      <chart Ref="chart_10"/>
+      <chart Ref="chart_17"/>
+      <chart Ref="chart_24"/>
+      <chart Ref="chart_32"/>
+      <chart Ref="chart_39"/>
+      <chart Ref="chart_46"/>
+      <chart Ref="chart_53"/>
+      <chart Ref="chart_62"/>
+      <chart Ref="chart_70"/>
+    </Children>
+  </machine>
+  <instance id="16">
+    <P Name="machine">9</P>
+    <P Name="name">Transmitter</P>
+    <P Name="chart">10</P>
+  </instance>
+  <instance id="23">
+    <P Name="machine">9</P>
+    <P Name="name">PulseGenerator</P>
+    <P Name="chart">17</P>
+  </instance>
+  <instance id="31">
+    <P Name="machine">9</P>
+    <P Name="name">TargetSimulation</P>
+    <P Name="chart">24</P>
+  </instance>
+  <instance id="38">
+    <P Name="machine">9</P>
+    <P Name="name">Receiver</P>
+    <P Name="chart">32</P>
+  </instance>
+  <instance id="45">
+    <P Name="machine">9</P>
+    <P Name="name">EnvelopeDetector</P>
+    <P Name="chart">39</P>
+  </instance>
+  <instance id="52">
+    <P Name="machine">9</P>
+    <P Name="name">ThresholdDetector</P>
+    <P Name="chart">46</P>
+  </instance>
+  <instance id="61">
+    <P Name="machine">9</P>
+    <P Name="name">PeakFinder</P>
+    <P Name="chart">53</P>
+  </instance>
+  <instance id="69">
+    <P Name="machine">9</P>
+    <P Name="name">RangeCalculator</P>
+    <P Name="chart">62</P>
+  </instance>
+  <instance id="79">
+    <P Name="machine">9</P>
+    <P Name="name">ObjectClassifier</P>
+    <P Name="chart">70</P>
+  </instance>
+</Stateflow>

@@ -1,0 +1,407 @@
+%% ================================================================
+%  radar_image.m
+%  Radar System with Image-Based Vehicle Classification
+%  FIX: IMG_CLASS_CODE passed as input port, not evalin()
+%% ================================================================
+clear; clc;
+
+%% ================================================================
+%  STEP 1: Classify user image
+%% ================================================================
+fprintf('=== RADAR SYSTEM: Image-Based Vehicle Classifier ===\n\n');
+
+[filename, filepath] = uigetfile({'*.jpg;*.png;*.bmp;*.jpeg', ...
+    'Image Files'}, 'Select a Vehicle Image');
+
+if isequal(filename, 0)
+    error('No image selected. Please run again.');
+end
+
+fullPath = fullfile(filepath, filename);
+img = imread(fullPath);
+fprintf('Image loaded: %s\n', filename);
+
+[net, netName] = loadAvailableNetwork();
+fprintf('Network: %s\n', netName);
+
+inputSize = net.Layers(1).InputSize;
+imgResized = imresize(img, inputSize(1:2));
+if size(imgResized, 3) == 1
+    imgResized = cat(3, imgResized, imgResized, imgResized);
+end
+
+[label, scores] = classify(net, imgResized);
+topScore = max(scores);
+labelStr = char(label);
+
+carKeywords = {'car','sedan','convertible','coupe','limousine', ...
+               'racer','cab','jeep','minivan','beach wagon', ...
+               'station wagon','taxi','sports car','roadster'};
+
+truckKeywords = {'truck','trailer','pickup','lorry','van', ...
+                 'fire engine','garbage truck','tow truck', ...
+                 'semi','moving van','freight'};
+
+cycleKeywords = {'bicycle','bike','cycle','tricycle','motorcycle', ...
+                 'motor scooter','moped','mountain bike'};
+
+vehicleClass = matchVehicleClass(labelStr, carKeywords, truckKeywords, cycleKeywords);
+
+if contains(vehicleClass, 'TRUCK')
+    imgClassCode = 2;
+    simGain      = 10;
+elseif contains(vehicleClass, 'CAR')
+    imgClassCode = 1;
+    simGain      = 5;
+elseif contains(vehicleClass, 'CYCLE')
+    imgClassCode = 3;
+    simGain      = 1;
+else
+    imgClassCode = 0;
+    simGain      = 0.5;
+end
+
+% Store in base workspace for Constant blocks (NOT evalin in codegen)
+assignin('base', 'IMG_CLASS_CODE', double(imgClassCode));
+assignin('base', 'IMG_SIM_GAIN',   double(simGain));
+
+fprintf('\n--- Image Classification Result ---\n');
+fprintf('ImageNet Label : %s\n', labelStr);
+fprintf('Vehicle Class  : %s\n', vehicleClass);
+fprintf('Confidence     : %.1f%%\n', topScore * 100);
+fprintf('Class Code     : %d  (1=Car 2=Truck 3=Cycle 0=Unknown)\n', imgClassCode);
+fprintf('Simulink Gain  : %.1f\n\n', simGain);
+
+figure('Name', 'Classification Result', 'Position', [50 50 600 450]);
+imshow(img);
+title(sprintf('Detected: %s  |  %s  |  %.1f%%', ...
+    vehicleClass, labelStr, topScore * 100), ...
+    'FontSize', 12, 'FontWeight', 'bold', 'Color', 'blue');
+
+%% ================================================================
+%  STEP 2: Build Simulink Model
+%% ================================================================
+MDL = 'RadarSystem';
+
+if bdIsLoaded(MDL), close_system(MDL, 0); end
+if exist([MDL '.slx'], 'file'), delete([MDL '.slx']); end
+
+new_system(MDL);
+open_system(MDL);
+set_param(MDL, 'SolverType', 'Fixed-step', ...
+    'FixedStep', '0.000001', 'StopTime', '0.01');
+
+W  = 140;
+H  = 60;
+col = @(n) 50  + (n-1) * 200;
+rw  = @(r) 80  + (r-1) * 150;
+bp  = @(c,r) [col(c), rw(r), col(c)+W, rw(r)+H];
+
+SL   = 'simulink/';
+MFF  = [SL 'User-Defined Functions/MATLAB Function'];
+SIM  = [SL 'Sinks/'];
+SRC  = [SL 'Sources/'];
+MTH  = [SL 'Math Operations/'];
+DASH = 'simulink/Dashboard/';
+
+%% ================================================================
+%  Add Blocks
+%% ================================================================
+
+% Row 1 - Transmission
+addBlk(MDL, MFF,          'PulseGenerator',  bp(1,1));
+addBlk(MDL, MFF,          'Transmitter',     bp(2,1));
+addBlk(MDL, MFF,          'TargetSim',       bp(3,1));
+addBlk(MDL, [MTH 'Gain'], 'Attenuation',     bp(4,1), ...
+    'Gain', 'IMG_SIM_GAIN');
+
+% Row 2 - Reception
+addBlk(MDL, MFF,          'Receiver',        bp(2,2));
+addBlk(MDL, [MTH 'Gain'], 'Amplify',         bp(3,2), 'Gain', '10');
+
+% Row 3 - Processing
+addBlk(MDL, MFF,          'EnvelopeDetect',  bp(1,3));
+addBlk(MDL, MFF,          'ThreshDetect',    bp(2,3));
+addBlk(MDL, MFF,          'PeakFinder',      bp(3,3));
+addBlk(MDL, MFF,          'RangeCalc',       bp(4,3));
+
+% *** FIX: Constant block feeds IMG_CLASS_CODE as a proper signal ***
+addBlk(MDL, [SRC 'Constant'], 'ImgCodeConst', bp(1,4), ...
+    'Value', 'IMG_CLASS_CODE', ...
+    'OutDataTypeStr', 'double', ...
+    'SampleTime', '-1');
+
+% Row 4 - Classification
+addBlk(MDL, MFF,              'ObjClassifier', bp(2,4));
+addBlk(MDL, [SIM 'Display'],  'Range_m',       bp(3,4));
+addBlk(MDL, [SIM 'Display'],  'Object',        bp(4,4));
+
+% Row 5 - Dashboard or fallback displays
+hasDash = false;
+try
+    addBlk(MDL, [DASH 'Gauge'], 'RangeGauge',  bp(1,5), ...
+        'Minimum', '0', 'Maximum', '100');
+    addBlk(MDL, [DASH 'Lamp'],  'CarLamp',     bp(2,5), 'Label', 'Car');
+    addBlk(MDL, [DASH 'Lamp'],  'TruckLamp',   bp(3,5), 'Label', 'Truck');
+    addBlk(MDL, [DASH 'Lamp'],  'CyclistLamp', bp(4,5), 'Label', 'Cyclist');
+    hasDash = true;
+catch
+    addBlk(MDL, [SIM 'Display'], 'Car_fb',     bp(2,5));
+    addBlk(MDL, [SIM 'Display'], 'Truck_fb',   bp(3,5));
+    addBlk(MDL, [SIM 'Display'], 'Cyclist_fb', bp(4,5));
+end
+
+% Scopes
+addBlk(MDL, [SIM 'Scope'], 'Sc_Tx',  bp(6,1), 'NumInputPorts', '1');
+addBlk(MDL, [SIM 'Scope'], 'Sc_Rx',  bp(6,2), 'NumInputPorts', '1');
+addBlk(MDL, [SIM 'Scope'], 'Sc_Env', bp(6,3), 'NumInputPorts', '1');
+
+%% ================================================================
+%  Inject MATLAB Function Code
+%% ================================================================
+
+setCode(MDL, 'PulseGenerator', {
+    'function pulse = PulseGenerator(~) %#codegen'
+    'persistent sc;'
+    'if isempty(sc), sc = 0; end'
+    'pulseWidth = 10;'
+    'pulseInterval = 1000;'
+    'sc = sc + 1;'
+    'if sc <= pulseWidth'
+    '    pulse = 1.0;'
+    'elseif sc > pulseInterval'
+    '    sc = 0;'
+    '    pulse = 0;'
+    'else'
+    '    pulse = 0;'
+    'end'
+});
+
+setCode(MDL, 'Transmitter', {
+    'function tx = Transmitter(pulse) %#codegen'
+    'tx = pulse * 100.0;'
+});
+
+setCode(MDL, 'TargetSim', {
+    'function [echo, tPos] = TargetSim(tx) %#codegen'
+    'persistent dist spd delayLine;'
+    'if isempty(dist)'
+    '    dist = 30.0;'
+    '    spd  = 0.5;'
+    '    delayLine = zeros(100,1);'
+    'end'
+    'dist = dist + spd;'
+    'if dist > 80.0 || dist < 20.0'
+    '    spd = -spd;'
+    'end'
+    'delayLine = [tx; delayLine(1:end-1)];'
+    'delay = round(dist);'
+    'if delay >= 1 && delay <= 100'
+    '    echo = delayLine(delay) * 2.0;'
+    'else'
+    '    echo = 0.0;'
+    'end'
+    'tPos = dist;'
+});
+
+setCode(MDL, 'Receiver', {
+    'function rx = Receiver(signal) %#codegen'
+    'noise = 0.1 * randn();'
+    'rx = signal + noise;'
+});
+
+setCode(MDL, 'EnvelopeDetect', {
+    'function env = EnvelopeDetect(signal) %#codegen'
+    'persistent filt;'
+    'if isempty(filt), filt = 0.0; end'
+    'alpha = 0.05;'
+    'filt = alpha * abs(signal) + (1.0 - alpha) * filt;'
+    'env = filt;'
+});
+
+setCode(MDL, 'ThreshDetect', {
+    'function det = ThreshDetect(env) %#codegen'
+    'if env > 5.0'
+    '    det = 1.0;'
+    'else'
+    '    det = 0.0;'
+    'end'
+});
+
+setCode(MDL, 'PeakFinder', {
+    'function [pPos, pVal] = PeakFinder(env, det) %#codegen'
+    'persistent mxVal mxPos cnt trk;'
+    'if isempty(mxVal)'
+    '    mxVal = 0.0; mxPos = 0.0; cnt = 0.0; trk = 0.0;'
+    'end'
+    'if det > 0.0 && trk == 0.0'
+    '    trk = 1.0; mxVal = env; mxPos = cnt; cnt = cnt + 1.0;'
+    'elseif trk == 1.0'
+    '    if env > mxVal'
+    '        mxVal = env; mxPos = cnt;'
+    '    end'
+    '    cnt = cnt + 1.0;'
+    '    if env < mxVal * 0.5'
+    '        trk = 0.0; cnt = 0.0;'
+    '    end'
+    'else'
+    '    cnt = cnt + 1.0;'
+    '    if cnt > 1000.0, cnt = 0.0; end'
+    'end'
+    'if trk == 0.0 && mxPos > 0.0'
+    '    pPos = mxPos; pVal = mxVal; mxPos = 0.0;'
+    'else'
+    '    pPos = 0.0; pVal = 0.0;'
+    'end'
+});
+
+setCode(MDL, 'RangeCalc', {
+    'function range = RangeCalc(pPos, tPos) %#codegen'
+    'if pPos > 0.0'
+    '    c  = 3e8;'
+    '    fs = 1e6;'
+    '    range = (pPos * c) / (2.0 * fs);'
+    'else'
+    '    range = tPos * 0.5;'
+    'end'
+});
+
+% *** KEY FIX: imgCode comes in as input port, typed as double ***
+% No evalin, no persistent workspace reads — pure codegen-safe code
+setCode(MDL, 'ObjClassifier', {
+    'function [objType, isCar, isTruck, isCyclist] = ObjClassifier(pVal, imgCode) %#codegen'
+    'objType   = 0.0;'
+    'isCar     = 0.0;'
+    'isTruck   = 0.0;'
+    'isCyclist = 0.0;'
+    'if imgCode == 2.0'
+    '    objType = 2.0; isTruck = 1.0;'
+    'elseif imgCode == 1.0'
+    '    objType = 1.0; isCar = 1.0;'
+    'elseif imgCode == 3.0'
+    '    objType = 3.0; isCyclist = 1.0;'
+    'else'
+    '    if pVal > 80.0'
+    '        objType = 2.0; isTruck = 1.0;'
+    '    elseif pVal > 40.0'
+    '        objType = 1.0; isCar = 1.0;'
+    '    elseif pVal > 10.0'
+    '        objType = 3.0; isCyclist = 1.0;'
+    '    end'
+    'end'
+});
+
+%% ================================================================
+%  Connect Blocks
+%% ================================================================
+
+% Transmission chain
+lnk(MDL, 'PulseGenerator', 1, 'Transmitter',  1);
+lnk(MDL, 'Transmitter',    1, 'TargetSim',    1);
+lnk(MDL, 'TargetSim',      1, 'Attenuation',  1);
+lnk(MDL, 'Attenuation',    1, 'Receiver',     1);
+lnk(MDL, 'Receiver',       1, 'Amplify',      1);
+lnk(MDL, 'Amplify',        1, 'EnvelopeDetect',1);
+
+% Processing chain
+lnk(MDL, 'EnvelopeDetect', 1, 'ThreshDetect', 1);
+lnk(MDL, 'EnvelopeDetect', 1, 'PeakFinder',   1);
+lnk(MDL, 'ThreshDetect',   1, 'PeakFinder',   2);
+lnk(MDL, 'PeakFinder',     1, 'RangeCalc',    1);
+lnk(MDL, 'TargetSim',      2, 'RangeCalc',    2);
+
+% *** FIX: ImgCodeConst feeds port 2 of ObjClassifier directly ***
+lnk(MDL, 'PeakFinder',     2, 'ObjClassifier', 1);
+lnk(MDL, 'ImgCodeConst',   1, 'ObjClassifier', 2);
+
+% Outputs
+lnk(MDL, 'RangeCalc',      1, 'Range_m',  1);
+lnk(MDL, 'ObjClassifier',  1, 'Object',   1);
+
+% Dashboard or fallback
+if hasDash
+    lnk(MDL, 'RangeCalc',     1, 'RangeGauge',  1);
+    lnk(MDL, 'ObjClassifier', 2, 'CarLamp',     1);
+    lnk(MDL, 'ObjClassifier', 3, 'TruckLamp',   1);
+    lnk(MDL, 'ObjClassifier', 4, 'CyclistLamp', 1);
+else
+    lnk(MDL, 'ObjClassifier', 2, 'Car_fb',     1);
+    lnk(MDL, 'ObjClassifier', 3, 'Truck_fb',   1);
+    lnk(MDL, 'ObjClassifier', 4, 'Cyclist_fb', 1);
+end
+
+% Scopes
+lnk(MDL, 'Transmitter',    1, 'Sc_Tx',  1);
+lnk(MDL, 'Receiver',       1, 'Sc_Rx',  1);
+lnk(MDL, 'EnvelopeDetect', 1, 'Sc_Env', 1);
+
+%% ================================================================
+%  Save and Finalize
+%% ================================================================
+save_system(MDL);
+try
+    Simulink.BlockDiagram.arrangeSystem(MDL);
+catch
+end
+set_param(MDL, 'ZoomFactor', 'FitSystem');
+save_system(MDL);
+
+fprintf('\n===========================================================\n');
+fprintf('  RadarSystem.slx built successfully!\n');
+fprintf('  Image   : %s\n', filename);
+fprintf('  Vehicle : %s\n', vehicleClass);
+fprintf('  Code    : %d  Gain: %.1f\n', imgClassCode, simGain);
+fprintf('  Run with: sim(''RadarSystem'')\n');
+fprintf('===========================================================\n');
+
+
+%% ================================================================
+%  LOCAL FUNCTIONS
+%% ================================================================
+
+function addBlk(mdl, src, name, pos, varargin)
+    add_block(src, [mdl '/' name], 'MakeNameUnique', 'off', 'Position', pos);
+    for k = 1:2:numel(varargin)
+        set_param([mdl '/' name], varargin{k}, varargin{k+1});
+    end
+end
+
+function lnk(mdl, s, sp, d, dp)
+    add_line(mdl, [s '/' num2str(sp)], [d '/' num2str(dp)], ...
+        'autorouting', 'smart');
+end
+
+function setCode(mdl, name, lines)
+    path = [mdl '/' name];
+    rt   = sfroot;
+    ch   = rt.find('-isa', 'Stateflow.EMChart', 'Path', path);
+    if ~isempty(ch)
+        ch(1).Script = strjoin(lines, newline);
+    else
+        warning('EMChart not found for %s', name);
+    end
+end
+
+function [net, netName] = loadAvailableNetwork()
+    candidates = {'alexnet','squeezenet','resnet18','resnet50','googlenet','vgg16'};
+    for i = 1:numel(candidates)
+        try
+            net = eval(candidates{i});
+            netName = candidates{i};
+            return;
+        catch
+            fprintf('"%s" not available, trying next...\n', candidates{i});
+        end
+    end
+    net = googlenet('Weights', 'none');
+    netName = 'googlenet (no weights)';
+end
+
+function vc = matchVehicleClass(labelStr, carKW, truckKW, cycleKW)
+    lbl = lower(labelStr);
+    if     any(cellfun(@(k) contains(lbl, k), cycleKW)),  vc = 'CYCLE';
+    elseif any(cellfun(@(k) contains(lbl, k), truckKW)),  vc = 'TRUCK';
+    elseif any(cellfun(@(k) contains(lbl, k), carKW)),    vc = 'CAR';
+    else,                                                  vc = 'UNKNOWN';
+    end
+end

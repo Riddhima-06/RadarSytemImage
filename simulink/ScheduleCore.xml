@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sltp_graph version="1.1" packageUris="http://schema.mathworks.com/mf0/sltp_mm/R2025a_202406271200">
+  <sltp.mm.core.Context type="sltp.mm.core.Context" uuid="1e99fc0c-3cb7-4cae-b834-15b8816bc507">
+    <priorityDirection>HighNumberLast</priorityDirection>
+    <defaultBarrierBehavior type="sltp.mm.core.BarrierBehavior" uuid="a5f51990-451e-4e9d-95f4-3c0273caaf54"/>
+    <defaultEventBehavior type="sltp.mm.core.EventBehavior" uuid="b6001611-78ed-436a-8e9b-b3bf42ade000"/>
+    <editorState type="sltp.mm.core.EditorState" uuid="e136fb4e-6ee4-4af5-8b38-d68a94edbe64">
+      <isSynchronized>true</isSynchronized>
+      <panelState type="sltp.mm.core.EditorPanelState" uuid="f6bd46a1-9368-4e88-80d6-a24e14b6de33"/>
+    </editorState>
+    <rootTask type="sltp.mm.core.Task" uuid="eaef7523-bdd4-46be-b8af-174c6ff90a61">
+      <context type="sltp.mm.core.Context" uuid="1e99fc0c-3cb7-4cae-b834-15b8816bc507"/>
+      <explicit>false</explicit>
+      <name>Default</name>
+      <priority>-2147483648</priority>
+      <subgraph type="sltp.mm.core.Graph" uuid="33180379-e7ca-4ec0-a707-56345b061d39">
+        <tasks type="sltp.mm.core.Task" uuid="e41407b3-eb3e-439d-839f-20ba4f5a725a">
+          <context type="sltp.mm.core.Context" uuid="1e99fc0c-3cb7-4cae-b834-15b8816bc507"/>
+          <explicit>false</explicit>
+          <id>1</id>
+          <isTimed>true</isTimed>
+          <name>D1</name>
+          <priority>40</priority>
+          <rates type="sltp.mm.core.Rate" uuid="eacd95cf-3f17-4ec5-aabb-7d97540462e9">
+            <annotation>D1</annotation>
+            <color>-12240129</color>
+            <hasBlocks>true</hasBlocks>
+            <identifier>ClassicPeriodicDiscrete1e-060</identifier>
+            <rateIndex>0</rateIndex>
+            <rateSpec type="sltp.mm.core.RateSpec">
+              <period>1e-06</period>
+            </rateSpec>
+            <sti>0</sti>
+          </rates>
+        </tasks>
+      </subgraph>
+    </rootTask>
+  </sltp.mm.core.Context>
+</sltp_graph>
